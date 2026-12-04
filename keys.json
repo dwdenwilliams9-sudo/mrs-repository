@@ -1,0 +1,54 @@
+{
+ "iter": 400000,
+ "users": [
+  {
+   "n": "DEN",
+   "r": "admin",
+   "s": "g+b+MPz21iXcG+n6++TJ1g==",
+   "i": "jf81x0TcHoDYu+B0",
+   "w": "mfRYOa97fdXLd0jQqhOWqrhCMTwbcB226iFHyiINRMyiFxahWctCMXF4pwVXFGZv"
+  },
+  {
+   "n": "JACKY",
+   "r": "input",
+   "s": "kqyNC5EDCbIQ15sNXhYeMA==",
+   "i": "q23pbbbZrgeIO9MR",
+   "w": "OrjOeXBINmztnpIiHtGBi0bsWJf1oGchECuNlNiDKWOi0WyYC3nWbn2ajAcg+pah"
+  },
+  {
+   "n": "WILMARIE",
+   "r": "input",
+   "s": "m/tNA9pTGRA2N7SQFnNICw==",
+   "i": "XP7kLmDv4n9GuNSN",
+   "w": "f0BLppCja8ZfsvSdwCkTylArSXOCWdrNHHiNHq86GpnQI7RPQqIdGN/viyoRYZ8P"
+  },
+  {
+   "n": "MARYKE",
+   "r": "view",
+   "s": "nYf4Wo8VQUAKDwFFjwfXow==",
+   "i": "nMR/nqw672fzqDQx",
+   "w": "RPXNQL9aVpF8dlkixxlSiLyobburj+lxb3GZzLZmgv8HJhiQIR4U9DpNIH3QPdbS"
+  },
+  {
+   "n": "BERTUS",
+   "r": "view",
+   "s": "ql+3xThMz0ZHPL3jfc3VuQ==",
+   "i": "iQYyX/P3kKusFPLM",
+   "w": "P6pK9TkA3K1bCEAKS7w7m4JTIs1XKwIf+iCWJXjqhUumQ/mOusykb9TBslXgTgOV"
+  },
+  {
+   "n": "MANNAS",
+   "r": "view",
+   "s": "yItQ9FUMq7QDCKq54q8P7Q==",
+   "i": "DkssEpkgK+/r//5a",
+   "w": "4pjbvRIQgw1Le7BGKwVa+1zDWChGZ4aqnwzUhspdVIjfup9e09H7cFzSZXJq+qli"
+  },
+  {
+   "n": "BENITA",
+   "r": "view",
+   "s": "GoqTSlZONFVUkmcl8X8QLA==",
+   "i": "EIL5dqNO6ehmdqtc",
+   "w": "ZnaJnTm8VG7dEXpiJaFzUiKdfBPUpH43oB7+CQ727VxEUmwNbAvJopLt4lzdojgi"
+  }
+ ]
+}

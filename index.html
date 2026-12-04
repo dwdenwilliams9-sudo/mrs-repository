@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MRS Repository</title>
+<meta name="description" content="Mines Rescue Services South Africa – repository of course manuals, the MRS Code, QM forms and agreements.">
+<meta name="theme-color" content="#c8102e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MRS Repository">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Great+Vibes&display=swap">
+<style>
+/* MRS Repository – same badge header as MRS Assessments; tabbed like MRS Finances.
+   COLOUR and TYPE: MRS red, crest yellow, charcoal; Barlow / Barlow Condensed; Arial Black + Great Vibes wordmark */
+:root{color-scheme:light;
+ --bg:#eef0f3;--card:#fff;--ink:#16181b;--mute:#5b626b;--line:#dde1e6;--soft:#f6f7f9;
+ --red:#c8102e;--red2:#a30c25;--yel:#ffcd00;--yel2:#fff4c2;--char:#1c1f24;--ok:#137a3f;--okbg:#e6f4ec;--bad:#b3141f;--badbg:#fdecee;
+ --r:14px;--sh:0 1px 2px rgba(16,24,40,.06),0 6px 18px rgba(16,24,40,.06)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,Arial,sans-serif;line-height:1.08;margin:0 0 .35em;letter-spacing:.005em}
+h2{font-size:clamp(24px,3.4vw,32px)}h3{font-size:20px}
+p{margin:.35em 0 .8em}
+a{color:var(--red2)}
+/* header – identical to MRS Assessments */
+.stick{position:sticky;top:0;z-index:6}
+.top{position:relative;z-index:6;background:#fff;box-shadow:0 4px 0 var(--red),0 6px 0 var(--yel);padding-top:env(safe-area-inset-top)}
+.top .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:clamp(10px,2vw,16px);padding:10px max(3vw,14px)}
+.top img{height:clamp(46px,8vw,66px);width:auto;flex:none;display:block}
+.wm{line-height:1;flex:1}
+.wm .a{display:block;font-family:"Arial Black","Archivo Black",Arial,sans-serif;font-weight:900;font-size:clamp(15px,2.7vw,23px)}
+.wm .b{display:block;font-family:"Great Vibes",cursive;font-size:clamp(21px,3.6vw,31px);margin-top:1px}
+.wm .c{display:block;font:600 13px/1.25 Barlow,Arial,sans-serif;color:var(--mute);margin-top:4px}
+.apptag{flex:none;font:700 clamp(15px,2.4vw,20px)/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--red);border:2px solid var(--red);border-radius:999px;padding:6px 12px}
+@media(max-width:560px){.wm .c{display:none}.apptag{display:none}}
+/* tabs – MRS Finances style, MRS colours */
+.tabbar{background:var(--char);margin-top:6px}
+.tabbar .in{max-width:1240px;margin:0 auto;padding:10px max(3vw,14px);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabbar .in::-webkit-scrollbar{display:none}
+.tabbar button{flex:none;font:600 16px/1 Barlow,Arial,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #3a3f47;background:transparent;color:#e6e8eb;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.tabbar button:hover{border-color:#8a9099}
+.tabbar button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff;box-shadow:inset 0 -3px 0 var(--yel)}
+.tabbar button .n{font:700 12px/1 Barlow,sans-serif;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 7px}
+.tabbar button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.tabbar .sep{flex:1 0 8px}
+/* layout */
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,32px) max(3vw,14px) 90px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:clamp(16px,2.6vw,26px);margin-bottom:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.head p{color:var(--mute);margin:0;max-width:70ch}
+.hint{color:var(--mute);font-size:14px}
+input,select,button,textarea{font:inherit;font-size:16px}
+input[type=search],input[type=text],input[type=date],input[type=password],select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+.search{max-width:360px;width:100%}
+button.b{white-space:nowrap;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button.b:hover,a.b:hover{border-color:var(--red)}
+button.pri,a.pri{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 2px 0 var(--red2)}
+button.pri:hover{background:var(--red2)}
+button.sm,a.sm{min-height:36px;padding:0 12px;font-size:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+a.b{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+a.b.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* document list */
+.grp{font:700 14px/1 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 2px 10px}
+.grp:first-child{margin-top:0}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.doc{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:16px;display:grid;grid-template-columns:48px 1fr;gap:4px 14px;border-left:5px solid var(--red)}
+.doc .ic{grid-row:span 3;width:48px;height:56px;border-radius:6px;display:grid;place-items:center;font:700 12px/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--char);position:relative;letter-spacing:.04em}
+.doc .ic::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 12px 12px 0;border-color:transparent var(--bg) rgba(255,255,255,.35) transparent}
+.doc .ic.pdf{background:var(--red)}.doc .ic.doc{background:#1f5fa8}.doc .ic.xls{background:#137a3f}.doc .ic.ppt{background:#c4511a}
+.doc h3{font-size:19px;margin:0;word-break:break-word}
+.doc .meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.doc .meta b{color:var(--ink);font-weight:600}
+.doc .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.empty{text-align:center;padding:clamp(30px,6vw,60px) 20px}
+.empty .big{width:76px;height:76px;margin:0 auto 14px;border-radius:20px;background:var(--yel2);display:grid;place-items:center;color:var(--red)}
+.empty h3{font-size:24px}
+.empty p{color:var(--mute);max-width:52ch;margin-inline:auto}
+/* overview tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin-bottom:18px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:16px 18px;display:flex;gap:14px;align-items:center;border-top:5px solid var(--red)}
+.tile:hover{box-shadow:0 0 0 2px var(--red),var(--sh)}.tile:focus-visible{outline:3px solid var(--yel)}
+.tile .ti{flex:none;width:50px;height:50px;border-radius:12px;background:var(--red);color:#fff;display:grid;place-items:center}
+.tile b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.tile span{font-size:14px;color:var(--mute)}
+/* data input */
+.drop{border:2px dashed #b9bfc7;border-radius:var(--r);background:var(--soft);padding:28px 18px;text-align:center;cursor:pointer;transition:.15s}
+.drop.on,.drop:hover{border-color:var(--red);background:var(--yel2)}
+.drop b{font:700 20px/1.2 "Barlow Condensed",sans-serif;display:block}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px 14px}
+label.f{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+label.f input,label.f select{margin-top:4px}
+.qrow{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:#fff}
+.qrow .fn{font-weight:700;word-break:break-all}
+.msg{border-radius:10px;padding:10px 14px;margin-top:12px;font-weight:600}
+.msg.ok{background:var(--okbg);color:var(--ok)}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.info{background:var(--yel2);color:#6b5400}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+thead th{background:var(--char);color:#fff;font-weight:600}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);border:1px solid var(--line)}
+.busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:40;background:linear-gradient(90deg,var(--red),var(--yel),var(--red));background-size:200% 100%;display:none;animation:bz 1s linear infinite}
+@keyframes bz{to{background-position:-200% 0}}
+footer{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px) 30px;color:var(--mute);font-size:13px}
+/* lock screen */
+.lock{max-width:440px;margin:clamp(20px,6vw,60px) auto}
+.lock h2{margin-bottom:4px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:14px 0}
+.names button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer;letter-spacing:.03em}
+.names button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;box-shadow:inset 0 -3px 0 var(--yel)}
+.code{font:700 28px/1 "Barlow Condensed",sans-serif!important;letter-spacing:.4em;text-align:center}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.who b{color:var(--ink)}
+@media(max-width:560px){.who .nm{display:none}}
+.dlg{position:fixed;inset:0;background:rgba(20,22,26,.55);display:grid;place-items:center;z-index:30;padding:16px}
+.dlg .card{max-width:440px;width:100%;margin:0}
+</style>
+</head>
+<body>
+<div class="busy" id="busy"></div>
+<div class="stick"><header class="top"><div class="in">
+ <img src="assets/mrs-badge.png" alt="Mines Rescue Services badge">
+ <div class="wm"><span class="a">Mines Rescue Services</span><span class="b">South Africa</span><span class="c">Document Repository</span></div>
+ <span class="apptag">Repository</span><span class="who" id="who"></span>
+</div></header>
+<nav class="tabbar" id="nav" hidden aria-label="Repository sections"><div class="in" role="tablist" id="tabs"></div></nav></div>
+<main id="main"></main>
+<footer>Mines Rescue Services (Pty) Ltd · MRS Repository <span id="upd"></span></footer>
+
+<div id="ovl"></div>
+<script src="app.js"></script>
+</body>
+</html>
