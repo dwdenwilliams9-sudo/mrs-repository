@@ -49,6 +49,7 @@ async function loadLib(){
  try{const e=await getJSON("library.enc.json");LIB=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(e.i)},K,ub(e.d))))}
  catch(e){LIB={updated:"",docs:[]}}
  LIB.docs=Array.isArray(LIB.docs)?LIB.docs:[];
+ LIB.people=LIB.people&&typeof LIB.people==="object"?LIB.people:{};
 }
 const canInput=()=>ME&&(ME.r==="admin"||ME.r==="input");
 const isAdmin=()=>ME&&ME.r==="admin";
@@ -264,27 +265,27 @@ function manage(){
  });
 }
 function access(){
- $("#acc").innerHTML=`<div class="scroll"><table><thead><tr><th>Name</th><th>Access</th><th></th></tr></thead><tbody>${KEYS.users.map((u,i)=>`<tr><td><b>${esc(u.n)}</b></td><td><select data-r="${i}" style="min-height:36px;width:auto">${Object.entries(ROLE).map(([k,v])=>`<option value="${k}"${(u.r||"view")===k?" selected":""}>${v}</option>`).join("")}</select></td><td><div class="row"><button class="b sm" data-c="${i}">Set code</button>${u.n===ME.n?"":`<button class="b sm" data-rm="${i}">Remove</button>`}</div></td></tr>`).join("")}</tbody></table></div>
+ $("#acc").innerHTML=`<div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead><tbody>${KEYS.users.map((u,i)=>`<tr><td><b>${esc(u.n)}</b></td><td>${esc(LIB.people[u.n]||"")}</td><td><select data-r="${i}" style="min-height:36px;width:auto">${Object.entries(ROLE).map(([k,v])=>`<option value="${k}"${(u.r||"view")===k?" selected":""}>${v}</option>`).join("")}</select></td><td><div class="row"><button class="b sm" data-c="${i}">Set code</button>${u.n===ME.n?"":`<button class="b sm" data-rm="${i}">Remove</button>`}</div></td></tr>`).join("")}</tbody></table></div>
  <div class="row" style="margin-top:12px"><button class="b" id="addu">Add a person</button></div><div id="amsg"></div>`;
  const amsg=(c,t)=>$("#amsg").innerHTML=`<div class="msg ${c}">${t}</div>`;
  const commit=async(msg,ok)=>{if(!gh().key){amsg("bad","Enter the GitHub access key at the bottom of this page first.");return false}
   busy(true);try{await saveKeys(msg);amsg("ok",ok);return true}catch(e){amsg("bad","Could not save: "+esc(e.message));return false}finally{busy(false)}};
  const codeDlg=(title,withName,cb)=>{
-  $("#ovl").innerHTML=`<div class="dlg"><div class="card"><h3>${esc(title)}</h3>${withName?'<label class="f">Name<input type="text" id="dn" autocomplete="off"></label>':""}
+  $("#ovl").innerHTML=`<div class="dlg"><div class="card"><h3>${esc(title)}</h3>${withName?'<label class="f">Name<input type="text" id="dn" autocomplete="off"></label><label class="f" style="margin-top:8px">Email address<input type="text" id="dm" autocomplete="off" inputmode="email"></label>':""}
   <label class="f" style="margin-top:8px">New access code (at least 4 digits or characters)<input type="text" id="dc" class="code" autocomplete="off" inputmode="numeric"></label>
   <div class="err" id="de" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0"></div><div class="row"><button class="b pri" id="dok">Save</button><button class="b" id="dno">Cancel</button></div></div></div>`;
   $("#dno").onclick=()=>$("#ovl").innerHTML="";
-  $("#dok").onclick=async()=>{const c=$("#dc").value.trim(),n=withName?$("#dn").value.trim().toUpperCase():"";
+  $("#dok").onclick=async()=>{const c=$("#dc").value.trim(),n=withName?$("#dn").value.trim().toUpperCase():"",m=withName?$("#dm").value.trim().toLowerCase():"";
    if(withName&&(!n||KEYS.users.some(u=>u.n===n))){$("#de").textContent=n?"That name is already in the list.":"Enter a name.";return}
    if(c.length<4){$("#de").textContent="Use at least 4 digits or characters.";return}
-   $("#ovl").innerHTML="";await cb(c,n)};
+   $("#ovl").innerHTML="";await cb(c,n,m)};
  };
  $("#acc").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const u=KEYS.users[+b.dataset.c];
   codeDlg("Access code for "+u.n,false,async c=>{const prev={...u};Object.assign(u,await lockFor(c));if(!await commit(`Access code changed for ${u.n}`,`${esc(u.n)}'s new code is saved. Give it to them; it works on every device within about a minute.`))Object.assign(u,prev);access()})});
  $("#acc").querySelectorAll("[data-r]").forEach(s=>s.onchange=async()=>{const u=KEYS.users[+s.dataset.r],prev=u.r;u.r=s.value;if(!await commit(`Access level changed for ${u.n}`,`${esc(u.n)} is now ${ROLE[u.r]}.`))u.r=prev;access()});
  $("#acc").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rm,u=KEYS.users[i];
-  ask(`Remove ${esc(u.n)}'s access? Their code will stop working.`,async()=>{KEYS.users.splice(i,1);if(!await commit(`Access removed for ${u.n}`,`${esc(u.n)} removed.`))KEYS.users.splice(i,0,u);access()})});
- $("#addu").onclick=()=>codeDlg("Add a person",true,async(c,n)=>{const u={n,r:"view",...await lockFor(c)};KEYS.users.push(u);if(!await commit(`Access added for ${n}`,`${esc(n)} added with view-only access.`))KEYS.users.pop();access()});
+  ask(`Remove ${esc(u.n)}'s access? Their code will stop working.`,async()=>{KEYS.users.splice(i,1);if(await commit(`Access removed for ${u.n}`,`${esc(u.n)} removed.`)){delete LIB.people[u.n];try{await saveLib("Repository: person removed")}catch(e){}}else KEYS.users.splice(i,0,u);access()})});
+ $("#addu").onclick=()=>codeDlg("Add a person",true,async(c,n,m)=>{const u={n,r:"view",...await lockFor(c)};KEYS.users.push(u);if(await commit(`Access added for ${n}`,`${esc(n)} added with view-only access.`)){if(m){LIB.people[n]=m;try{await saveLib("Repository: person added")}catch(e){}}}else KEYS.users.pop();access()});
 }
 
 /* ---------- start ---------- */
