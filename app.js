@@ -64,7 +64,9 @@ function lockScreen(msg){
  <div class="names" role="group" aria-label="Your name">${KEYS.users.map(u=>`<button type="button" data-n="${esc(u.n)}" aria-pressed="${u.n===pick}">${esc(u.n)}</button>`).join("")}</div>
  <form id="lf"><input type="password" id="code" class="code" inputmode="numeric" autocomplete="current-password" placeholder="••••••" aria-label="Access code">
  <div class="err" id="lerr" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0">${esc(msg||"")}</div>
- <button class="b pri" style="width:100%;justify-content:center">Open</button></form></div>`;
+ <button class="b pri" style="width:100%;justify-content:center">Open</button></form>
+ <p style="margin:14px 0 0"><button type="button" class="b sm" id="chg">Change my access code</button></p></div>`;
+ $("#chg").onclick=()=>changeCode(pick);
  $("#main").querySelectorAll(".names button").forEach(b=>b.onclick=()=>{pick=b.dataset.n;$("#main").querySelectorAll(".names button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#code").focus()});
  $("#lf").onsubmit=async e=>{e.preventDefault();
   const code=$("#code").value.trim(),u=KEYS.users.find(x=>x.n===pick);
@@ -74,6 +76,34 @@ function lockScreen(msg){
   try{await useKey(await unlock(u,code));ME={n:u.n,r:u.r||"view"};LS.set("name",u.n);SS.set("k",b64(KRAW));SS.set("me",JSON.stringify(ME));await start()}
   catch(x){$("#lerr").textContent="That code is not right. Try again.";$("#code").value=""}
   finally{busy(false)}};
+}
+/* ---------- change my own access code (login screen) ---------- */
+function changeCode(pick){
+ const hasKey=!!gh().key;
+ $("#main").innerHTML=`<div class="card lock"><h2>Change access code</h2><p class="hint">Choose your name, enter your current code and a new one (at least 4 digits or characters). The new code works on every device within about a minute.</p>
+ <div class="names" role="group" aria-label="Your name">${KEYS.users.map(u=>`<button type="button" data-n="${esc(u.n)}" aria-pressed="${u.n===pick}">${esc(u.n)}</button>`).join("")}</div>
+ <form id="cf"><label class="f">Current access code<input type="password" id="c0" class="code" inputmode="numeric" autocomplete="current-password"></label>
+ <label class="f" style="margin-top:8px">New access code<input type="password" id="c1" class="code" inputmode="numeric" autocomplete="new-password"></label>
+ <label class="f" style="margin-top:8px">New access code again<input type="password" id="c2" class="code" inputmode="numeric" autocomplete="new-password"></label>
+ ${hasKey?"":'<p class="hint" style="margin-top:10px">This device has no GitHub access key, so it cannot save a new code. Ask Den (or another administrator) to set a new code for you in <b>Data Input → Access</b>.</p>'}
+ <div class="err" id="cerr" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0"></div><div id="cok"></div>
+ <div class="row"><button class="b pri"${hasKey?"":" disabled"}>Save new code</button><button type="button" class="b" id="cbk">Back</button></div></form></div>`;
+ $("#main").querySelectorAll(".names button").forEach(b=>b.onclick=()=>{pick=b.dataset.n;$("#main").querySelectorAll(".names button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+ $("#cbk").onclick=()=>{K=KRAW=null;lockScreen()};
+ $("#cf").onsubmit=async e=>{e.preventDefault();const err=$("#cerr"),c0=$("#c0").value.trim(),c1=$("#c1").value.trim(),c2=$("#c2").value.trim();err.textContent="";
+  const u0=KEYS.users.find(x=>x.n===pick);
+  if(!u0){err.textContent="Choose your name first.";return}
+  if(c1.length<4){err.textContent="Use at least 4 digits or characters.";return}
+  if(c1!==c2){err.textContent="The two new codes do not match.";return}
+  if(c1===c0){err.textContent="The new code is the same as the current one.";return}
+  busy(true);
+  try{let raw;try{raw=await unlock(u0,c0)}catch(x){throw new Error("That name and current code do not match.")}
+   KRAW=raw;KEYS=await getJSON("keys.json").catch(()=>KEYS);const u=KEYS.users.find(x=>x.n===pick);if(!u)throw new Error("Your name is no longer in the list.");
+   const prev={...u};Object.assign(u,await lockFor(c1));
+   try{await saveKeys(`Access code changed for ${u.n} (by themselves)`)}catch(x){Object.assign(u,prev);throw new Error("Could not save: "+x.message)}
+   ["c0","c1","c2"].forEach(id=>$("#"+id).value="");$("#cok").innerHTML='<div class="msg ok">Saved. Use your new code from now on; your old code no longer opens the app.</div>'}
+  catch(x){err.textContent=x.message}
+  finally{K=KRAW=null;busy(false)}};
 }
 async function start(){
  await loadLib();
