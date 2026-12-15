@@ -44,12 +44,14 @@ const enc=async bytes=>{const i=rnd(12),c=new Uint8Array(await crypto.subtle.enc
 const dec=async buf=>{const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},K,u.subarray(12))};
 
 /* ---------- load ---------- */
-const getJSON=async p=>{const r=await fetch(p+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(p+" "+r.status);return r.json()};
+let OFFCOPY=false;   // true when the list or the access codes shown are the copy on this device: nothing may be saved over the real ones then
+const getJSON=async p=>{const r=await fetch(p+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(p+" "+r.status);if(r.headers.get("X-Offline-Copy"))OFFCOPY=true;return r.json()};
 async function loadLib(){
  try{const e=await getJSON("library.enc.json");LIB=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(e.i)},K,ub(e.d))))}
- catch(e){LIB={updated:"",docs:[]}}
+ catch(e){if(!/ 404$/.test(e.message))OFFCOPY=true;LIB={updated:"",docs:[]}}
  LIB.docs=Array.isArray(LIB.docs)?LIB.docs:[];
  LIB.people=LIB.people&&typeof LIB.people==="object"?LIB.people:{};
+ if(!OFFCOPY&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage({type:"keep",files:LIB.docs.map(d=>`files/${d.cat}/${d.id}.bin`)})).catch(()=>{});
 }
 const canInput=()=>ME&&(ME.r==="admin"||ME.r==="input");
 const isAdmin=()=>ME&&ME.r==="admin";
@@ -202,6 +204,7 @@ function gh(){
 }
 const encPath=p=>p.split("/").map(encodeURIComponent).join("/");
 async function api(path,opt){
+ if(OFFCOPY&&opt&&opt.method&&opt.method!=="GET")throw new Error("This is the offline copy of the repository. Reload the app while online, then make the change");
  const g=gh();
  const r=await fetch(`https://api.github.com/repos/${g.owner}/${g.repo}/contents/${encPath(path)}`,Object.assign({},opt,{headers:{Authorization:"Bearer "+g.key,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}}));
  if(r.status===404&&(!opt||!opt.method))return null;
@@ -325,5 +328,5 @@ function access(){
  if(k&&me){try{ME=JSON.parse(me);const u=KEYS.users.find(x=>x.n===ME.n);if(!u)throw 0;ME.r=u.r||"view";await useKey(ub(k));await start();return}catch(e){SS.set("k",null);SS.set("me",null)}}
  lockScreen();
 })();
-if("serviceWorker" in navigator&&location.protocol==="https:"&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&isSecureContext)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
