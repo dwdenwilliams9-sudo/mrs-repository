@@ -44,6 +44,8 @@ const enc=async bytes=>{const i=rnd(12),c=new Uint8Array(await crypto.subtle.enc
 const dec=async buf=>{const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},K,u.subarray(12))};
 
 /* ---------- load ---------- */
+/* This repository is public, so anyone can download the locked files and try codes on them. Only a long code keeps them shut. */
+const weak=c=>c.length<12||!/[a-z]/i.test(c)||!/\d/.test(c)||new Set(c.toLowerCase()).size<6;
 let OFFCOPY=false;   // true when the list or the access codes shown are the copy on this device: nothing may be saved over the real ones then
 const getJSON=async p=>{const r=await fetch(p+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(p+" "+r.status);if(r.headers.get("X-Offline-Copy"))OFFCOPY=true;return r.json()};
 async function loadLib(){
@@ -64,7 +66,7 @@ function lockScreen(msg){
  if(!KEYS.users.some(u=>u.n===pick))pick="";
  $("#main").innerHTML=`<div class="card lock"><h2>Open MRS Repository</h2><p class="hint">Choose your name and enter your access code.</p>
  <div class="names" role="group" aria-label="Your name">${KEYS.users.map(u=>`<button type="button" data-n="${esc(u.n)}" aria-pressed="${u.n===pick}">${esc(u.n)}</button>`).join("")}</div>
- <form id="lf"><input type="password" id="code" class="code" inputmode="numeric" autocomplete="current-password" placeholder="••••••" aria-label="Access code">
+ <form id="lf"><input type="password" id="code" class="code" autocomplete="current-password" placeholder="••••••" aria-label="Access code">
  <div class="err" id="lerr" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0">${esc(msg||"")}</div>
  <button class="b pri" style="width:100%;justify-content:center">Open</button></form>
  <p style="margin:14px 0 0"><button type="button" class="b sm" id="chg">Change my access code</button></p></div>`;
@@ -82,11 +84,11 @@ function lockScreen(msg){
 /* ---------- change my own access code (login screen) ---------- */
 function changeCode(pick){
  const hasKey=!!gh().key;
- $("#main").innerHTML=`<div class="card lock"><h2>Change access code</h2><p class="hint">Choose your name, enter your current code and a new one (at least 4 digits or characters). The new code works on every device within about a minute.</p>
+ $("#main").innerHTML=`<div class="card lock"><h2>Change access code</h2><p class="hint">Choose your name, enter your current code and a new one (at least 12 characters, with letters and digits). The new code works on every device within about a minute.</p>
  <div class="names" role="group" aria-label="Your name">${KEYS.users.map(u=>`<button type="button" data-n="${esc(u.n)}" aria-pressed="${u.n===pick}">${esc(u.n)}</button>`).join("")}</div>
- <form id="cf"><label class="f">Current access code<input type="password" id="c0" class="code" inputmode="numeric" autocomplete="current-password"></label>
- <label class="f" style="margin-top:8px">New access code<input type="password" id="c1" class="code" inputmode="numeric" autocomplete="new-password"></label>
- <label class="f" style="margin-top:8px">New access code again<input type="password" id="c2" class="code" inputmode="numeric" autocomplete="new-password"></label>
+ <form id="cf"><label class="f">Current access code<input type="password" id="c0" class="code" autocomplete="current-password"></label>
+ <label class="f" style="margin-top:8px">New access code<input type="password" id="c1" class="code" autocomplete="new-password"></label>
+ <label class="f" style="margin-top:8px">New access code again<input type="password" id="c2" class="code" autocomplete="new-password"></label>
  ${hasKey?"":'<p class="hint" style="margin-top:10px">This device has no GitHub access key, so it cannot save a new code. Ask Den (or another administrator) to set a new code for you in <b>Data Input → Access</b>.</p>'}
  <div class="err" id="cerr" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0"></div><div id="cok"></div>
  <div class="row"><button class="b pri"${hasKey?"":" disabled"}>Save new code</button><button type="button" class="b" id="cbk">Back</button></div></form></div>`;
@@ -95,7 +97,7 @@ function changeCode(pick){
  $("#cf").onsubmit=async e=>{e.preventDefault();const err=$("#cerr"),c0=$("#c0").value.trim(),c1=$("#c1").value.trim(),c2=$("#c2").value.trim();err.textContent="";
   const u0=KEYS.users.find(x=>x.n===pick);
   if(!u0){err.textContent="Choose your name first.";return}
-  if(c1.length<4){err.textContent="Use at least 4 digits or characters.";return}
+  if(weak(c1)){err.textContent="Use at least 12 characters, with letters and digits, for example three or four words and a number.";return}
   if(c1!==c2){err.textContent="The two new codes do not match.";return}
   if(c1===c0){err.textContent="The new code is the same as the current one.";return}
   busy(true);
@@ -305,12 +307,12 @@ function access(){
   busy(true);try{await saveKeys(msg);amsg("ok",ok);return true}catch(e){amsg("bad","Could not save: "+esc(e.message));return false}finally{busy(false)}};
  const codeDlg=(title,withName,cb)=>{
   $("#ovl").innerHTML=`<div class="dlg"><div class="card"><h3>${esc(title)}</h3>${withName?'<label class="f">Name<input type="text" id="dn" autocomplete="off"></label><label class="f" style="margin-top:8px">Email address<input type="text" id="dm" autocomplete="off" inputmode="email"></label>':""}
-  <label class="f" style="margin-top:8px">New access code (at least 4 digits or characters)<input type="text" id="dc" class="code" autocomplete="off" inputmode="numeric"></label>
+  <label class="f" style="margin-top:8px">New access code (at least 12 characters, with letters and digits)<input type="text" id="dc" class="code" autocomplete="off"></label>
   <div class="err" id="de" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0"></div><div class="row"><button class="b pri" id="dok">Save</button><button class="b" id="dno">Cancel</button></div></div></div>`;
   $("#dno").onclick=()=>$("#ovl").innerHTML="";
   $("#dok").onclick=async()=>{const c=$("#dc").value.trim(),n=withName?$("#dn").value.trim().toUpperCase():"",m=withName?$("#dm").value.trim().toLowerCase():"";
    if(withName&&(!n||KEYS.users.some(u=>u.n===n))){$("#de").textContent=n?"That name is already in the list.":"Enter a name.";return}
-   if(c.length<4){$("#de").textContent="Use at least 4 digits or characters.";return}
+   if(weak(c)){$("#de").textContent="Use at least 12 characters, with letters and digits, for example three or four words and a number.";return}
    $("#ovl").innerHTML="";await cb(c,n,m)};
  };
  $("#acc").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const u=KEYS.users[+b.dataset.c];
