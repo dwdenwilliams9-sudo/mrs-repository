@@ -25,7 +25,7 @@ const SS={get(k){try{return sessionStorage.getItem("mrsrep."+k)}catch(e){return 
 const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const b64=buf=>{const u=buf instanceof Uint8Array?buf:new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
-let KEYS=null,K=null,KRAW=null,ME=null,LIB={updated:"",docs:[]},CUR="home",Q="",QUEUE=[];
+let KEYS=null,K=null,KRAW=null,KIN=null,ME=null,LIB={updated:"",docs:[]},CUR="home",Q="",QUEUE=[];
 async function wrapKey(code,salt,iter){
  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveKey"]);
  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
@@ -37,12 +37,33 @@ async function unlock(u,code){
 }
 async function lockFor(code){ /* repository key locked under a new code */
  const s=rnd(16),i=rnd(12),wk=await wrapKey(code,s,KEYS.iter);
- return {s:b64(s),i:b64(i),w:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv:i},wk,KRAW))};
+ return {s:b64(s),i:b64(i),w:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv:i},wk,KIN))};
 }
-const useKey=async raw=>{KRAW=raw;K=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"])};
+/* the code opens the inner key; with a device key in use the data key needs both (without one they are the same) */
+const useKey=async inner=>{const raw=new Uint8Array(await DK.dataKey(KEYS,inner,"repo"));KIN=inner;KRAW=raw;K=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"])};
 const enc=async bytes=>{const i=rnd(12),c=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:i},K,bytes)),o=new Uint8Array(12+c.length);o.set(i);o.set(c,12);return o};
 const dec=async buf=>{const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},K,u.subarray(12))};
 
+  // ---- device key: a long random key kept on each device and never on GitHub. The code opens the inner key; inner key + device key open the data key (keys.json 'dk').
+  var DK = (function(){
+    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', T = new TextEncoder(), C = crypto.subtle;
+    var to = function(a){ a = new Uint8Array(a); var s = ''; for (var i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+    var un = function(t){ return Uint8Array.from(atob(t), function(c){ return c.charCodeAt(0); }); };
+    var rnd = function(n){ return crypto.getRandomValues(new Uint8Array(n)); };
+    var gen = function(){ return Array.from(rnd(25), function(x, i){ return (i && i % 5 === 0 ? '-' : '') + A[x % 32]; }).join(''); };
+    var norm = function(t){ t = String(t || '').toUpperCase(); var m = t.match(/(?:^|[^A-Z0-9])([A-HJ-NP-Z2-9]{5}(?:-[A-HJ-NP-Z2-9]{5}){4})(?![A-Z0-9])/); t = (m ? m[1] : t).replace(/[^A-Z0-9]/g, ''); return /^[A-HJ-NP-Z2-9]{25}$/.test(t) ? t : ''; };
+    var hash = async function(d){ return to(await C.digest('SHA-256', T.encode('mrs-device-key|' + norm(d)))); };
+    var kek = async function(inner, d, salt){ var a = new Uint8Array(inner), b = T.encode('|' + norm(d)), j = new Uint8Array(a.length + b.length); j.set(a); j.set(b, a.length);
+      return C.deriveKey({name:'HKDF', hash:'SHA-256', salt:salt, info:T.encode('mrs-device-key')}, await C.importKey('raw', j, 'HKDF', false, ['deriveKey']), {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']); };
+    var seal = async function(data, inner, d){ if (!norm(d)) throw new Error('Device key missing.'); var s = rnd(16), i = rnd(12); return { v: 1, h: await hash(d), s: to(s), i: to(i), w: to(await C.encrypt({name:'AES-GCM', iv:i, additionalData:T.encode('mrs-dk')}, await kek(inner, d, s), data)) }; };
+    var open = async function(r, inner, d){ return C.decrypt({name:'AES-GCM', iv:un(r.i), additionalData:T.encode('mrs-dk')}, await kek(inner, d, un(r.s)), un(r.w)); };
+    var get = function(app){ try { return localStorage.getItem('mrs-dk-' + app) || ''; } catch (e) { return ''; } }, set = function(app, d){ try { localStorage.setItem('mrs-dk-' + app, d); } catch (e) {} };
+    var good = async function(K, app){ return !K.dk || (await hash(get(app))) === K.dk.h; };
+    var need = function(m){ var e = new Error(m || 'This device needs the device key once. Paste the key you received from Den.'); e.dk = true; return e; };
+    var dataKey = async function(K, inner, app){ if (!K.dk) return inner; if (!await good(K, app)) throw need(); return open(K.dk, inner, get(app)); };
+    var take = async function(K, app, text){ if (!String(text || '').trim()) throw need(); var d = norm(text); if (!d || (await hash(d)) !== K.dk.h) throw need('That device key is not right, or it has been replaced by a newer one. Ask Den for the latest key.'); set(app, d.replace(/(.{5})(?=.)/g, '$1-')); };
+    return { gen: gen, norm: norm, hash: hash, seal: seal, open: open, get: get, set: set, good: good, dataKey: dataKey, take: take, to: to, un: un, rnd: rnd };
+  })();
 /* ---------- load ---------- */
 /* This repository is public, so anyone can download the locked files and try codes on them. Only a long code keeps them shut. */
 const weak=c=>c.length<12||!/[a-z]/i.test(c)||!/\d/.test(c)||new Set(c.toLowerCase()).size<6;
@@ -61,24 +82,27 @@ const busy=on=>$("#busy").style.display=on?"block":"none";
 
 /* ---------- lock screen ---------- */
 function lockScreen(msg){
- K=KRAW=ME=null;$("#nav").hidden=true;$("#who").innerHTML="";
+ K=KRAW=KIN=ME=null;$("#nav").hidden=true;$("#who").innerHTML="";
  let pick=LS.get("name")||"";
  if(!KEYS.users.some(u=>u.n===pick))pick="";
  $("#main").innerHTML=`<div class="card lock"><h2>Open MRS Repository</h2><p class="hint">Choose your name and enter your access code.</p>
  <div class="names" role="group" aria-label="Your name">${KEYS.users.map(u=>`<button type="button" data-n="${esc(u.n)}" aria-pressed="${u.n===pick}">${esc(u.n)}</button>`).join("")}</div>
  <form id="lf"><input type="password" id="code" class="code" autocomplete="current-password" placeholder="••••••" aria-label="Access code">
+ <label class="f" id="dkl" hidden style="margin-top:10px">Device key (needed once on this device)<input type="password" id="dk" autocomplete="off" placeholder="Paste the key from Den"></label>
  <div class="err" id="lerr" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0">${esc(msg||"")}</div>
  <button class="b pri" style="width:100%;justify-content:center">Open</button></form>
  <p style="margin:14px 0 0"><button type="button" class="b sm" id="chg">Change my access code</button></p></div>`;
  $("#chg").onclick=()=>changeCode(pick);
+ DK.good(KEYS,"repo").then(g=>{if($("#dkl"))$("#dkl").hidden=g});
  $("#main").querySelectorAll(".names button").forEach(b=>b.onclick=()=>{pick=b.dataset.n;$("#main").querySelectorAll(".names button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#code").focus()});
  $("#lf").onsubmit=async e=>{e.preventDefault();
   const code=$("#code").value.trim(),u=KEYS.users.find(x=>x.n===pick);
   if(!u){$("#lerr").textContent="Choose your name first.";return}
   if(!code){$("#lerr").textContent="Enter your access code.";return}
   busy(true);$("#lerr").textContent="Checking…";
-  try{await useKey(await unlock(u,code));ME={n:u.n,r:u.r||"view"};LS.set("name",u.n);SS.set("k",b64(KRAW));SS.set("me",JSON.stringify(ME));await start()}
-  catch(x){$("#lerr").textContent="That code is not right. Try again.";$("#code").value=""}
+  try{const inner=await unlock(u,code);if(!$("#dkl").hidden){await DK.take(KEYS,"repo",$("#dk").value);$("#dkl").hidden=true}
+   await useKey(inner);ME={n:u.n,r:u.r||"view"};LS.set("name",u.n);SS.set("k",b64(KIN));SS.set("me",JSON.stringify(ME));await start()}
+  catch(x){if(x&&x.dk){$("#dkl").hidden=false;$("#lerr").textContent=x.message}else{$("#lerr").textContent="That code is not right. Try again.";$("#code").value=""}}
   finally{busy(false)}};
 }
 /* ---------- change my own access code (login screen) ---------- */
@@ -93,7 +117,7 @@ function changeCode(pick){
  <div class="err" id="cerr" style="color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0"></div><div id="cok"></div>
  <div class="row"><button class="b pri"${hasKey?"":" disabled"}>Save new code</button><button type="button" class="b" id="cbk">Back</button></div></form></div>`;
  $("#main").querySelectorAll(".names button").forEach(b=>b.onclick=()=>{pick=b.dataset.n;$("#main").querySelectorAll(".names button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
- $("#cbk").onclick=()=>{K=KRAW=null;lockScreen()};
+ $("#cbk").onclick=()=>{K=KRAW=KIN=null;lockScreen()};
  $("#cf").onsubmit=async e=>{e.preventDefault();const err=$("#cerr"),c0=$("#c0").value.trim(),c1=$("#c1").value.trim(),c2=$("#c2").value.trim();err.textContent="";
   const u0=KEYS.users.find(x=>x.n===pick);
   if(!u0){err.textContent="Choose your name first.";return}
@@ -102,12 +126,12 @@ function changeCode(pick){
   if(c1===c0){err.textContent="The new code is the same as the current one.";return}
   busy(true);
   try{let raw;try{raw=await unlock(u0,c0)}catch(x){throw new Error("That name and current code do not match.")}
-   KRAW=raw;KEYS=await getJSON("keys.json").catch(()=>KEYS);const u=KEYS.users.find(x=>x.n===pick);if(!u)throw new Error("Your name is no longer in the list.");
+   KIN=raw;KEYS=await getJSON("keys.json").catch(()=>KEYS);const u=KEYS.users.find(x=>x.n===pick);if(!u)throw new Error("Your name is no longer in the list.");
    const prev={...u};Object.assign(u,await lockFor(c1));
    try{await saveKeys(`Access code changed for ${u.n} (by themselves)`)}catch(x){Object.assign(u,prev);throw new Error("Could not save: "+x.message)}
    ["c0","c1","c2"].forEach(id=>$("#"+id).value="");$("#cok").innerHTML='<div class="msg ok">Saved. Use your new code from now on; your old code no longer opens the app.</div>'}
   catch(x){err.textContent=x.message}
-  finally{K=KRAW=null;busy(false)}};
+  finally{K=KRAW=KIN=null;busy(false)}};
 }
 async function start(){
  await loadLib();
@@ -214,12 +238,15 @@ async function api(path,opt){
  return r.json();
 }
 async function putFile(path,bytes,msg){const ex=await api(path);return api(path,{method:"PUT",body:JSON.stringify({message:msg,content:b64(bytes),sha:ex&&ex.sha})})}
+/* nothing may be saved with keys that another device has replaced */
+async function sameKeys(){const r=await api("keys.json");const k=r&&JSON.parse(new TextDecoder().decode(ub(r.content.replace(/\s/g,""))));if(k&&(k.rev||0)!==(KEYS.rev||0))throw new Error("The security keys were renewed on another device. Reload the app, then try again")}
 async function saveLib(msg){
+ await sameKeys();
  LIB.updated=new Date().toISOString();
  const i=rnd(12),d=await crypto.subtle.encrypt({name:"AES-GCM",iv:i},K,new TextEncoder().encode(JSON.stringify(LIB)));
  await putFile("library.enc.json",new TextEncoder().encode(JSON.stringify({i:b64(i),d:b64(d)})),msg);
 }
-async function saveKeys(msg){await putFile("keys.json",new TextEncoder().encode(JSON.stringify(KEYS,null,1)+"\n"),msg)}
+async function saveKeys(msg){await sameKeys();await putFile("keys.json",new TextEncoder().encode(JSON.stringify(KEYS,null,1)+"\n"),msg)}
 
 /* ---------- data input ---------- */
 const say=(cls,t)=>$("#qmsg").innerHTML=`<div class="msg ${cls}">${t}</div>`;
@@ -235,7 +262,8 @@ function input(){
   <div id="queue"></div><div id="qmsg"></div>
  </div>
  <div class="card"><h3>Documents in the repository</h3><div id="man"></div></div>
- ${isAdmin()?`<div class="card"><h3>Access codes</h3><p class="hint">Set or change a person's access code, or add someone new. Changes are saved to GitHub and apply on every device.</p><div id="acc"></div></div>`:""}
+ ${isAdmin()?`<div class="card"><h3>Access codes</h3><p class="hint">Set or change a person's access code, or add someone new. Changes are saved to GitHub and apply on every device.</p><div id="acc"></div></div>
+ <div class="card"><h3>Device key</h3>${KEYS.dk?'<p class="hint">Stronger security is <b>on</b>. Each phone or computer needs the device key once, next to the person\'s own access code. Issue a new key when someone leaves or loses a device; everyone else then pastes the new key once.</p><div class="row"><button class="b pri" data-sec="show">Show the device key</button><button class="b" data-sec="new">Issue a new device key</button></div>':'<p class="hint">Adds a long device key next to the access codes. All documents are locked again with a new key, and without the device key nobody can open them, even if they guess a code. Each person pastes the key once per device.</p><button class="b pri" data-sec="on">Switch on stronger security</button>'}</div>`:""}
  <div class="card"><h3>GitHub access key (this device)</h3>
   <p class="hint">Saving to the repository <b>${esc(g.owner)}/${esc(g.repo)}</b> needs a GitHub access key. Enter it once on each device you use for Data Input; it is kept on this device only.</p>
   <div class="fgrid"><label class="f">Access key<input type="password" id="key" autocomplete="off" placeholder="${g.key?"Saved on this device":"github_pat_…"}"></label></div>
@@ -248,7 +276,7 @@ function input(){
  fi.onchange=()=>{queue(fi.files);fi.value=""};
  $("#savek").onclick=()=>{const v=$("#key").value.trim();if(!v)return;LS.set("key",v);input()};
  const ck=$("#clrk");if(ck)ck.onclick=()=>{LS.set("key",null);input()};
- drawQueue();manage();if(isAdmin())access();
+ drawQueue();manage();if(isAdmin()){access();$("#main").querySelectorAll("[data-sec]").forEach(b=>b.onclick=()=>secDlg(b.dataset.sec))}
 }
 function queue(files){
  for(const f of files)QUEUE.push({f,title:f.name.replace(/\.[^.]+$/,"").replace(/_+/g," ").trim(),ref:"",version:"",date:new Date().toLocaleDateString("en-CA")});
@@ -270,6 +298,7 @@ async function upload(){
  const cat=$("#cat").value,grp=$("#grp").value.trim();
  $("#go").disabled=true;busy(true);let done=0;
  try{
+  await sameKeys();
   for(const q of QUEUE){
    say("info",`Encrypting and uploading ${done+1} of ${QUEUE.length}: ${esc(q.f.name)}…`);
    const old=LIB.docs.find(d=>d.cat===cat&&d.file===q.f.name),id=old?old.id:hex(rnd(12));
@@ -321,6 +350,50 @@ function access(){
  $("#acc").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rm,u=KEYS.users[i];
   ask(`Remove ${esc(u.n)}'s access? Their code will stop working.`,async()=>{KEYS.users.splice(i,1);if(await commit(`Access removed for ${u.n}`,`${esc(u.n)} removed.`)){delete LIB.people[u.n];try{await saveLib("Repository: person removed")}catch(e){}}else KEYS.users.splice(i,0,u);access()})});
  $("#addu").onclick=()=>codeDlg("Add a person",true,async(c,n,m)=>{const u={n,r:"view",...await lockFor(c)};KEYS.users.push(u);if(await commit(`Access added for ${n}`,`${esc(n)} added with view-only access.`)){if(m){LIB.people[n]=m;try{await saveLib("Repository: person added")}catch(e){}}}else KEYS.users.pop();access()});
+}
+
+/* ---------- device key: switch on, or issue a new one. Everything is encrypted again with a new data key, in one commit ---------- */
+const encJ=async(k,bytes)=>{const i=rnd(12);return{i:b64(i),d:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv:i},k,bytes))}};
+const decJ=async(k,e)=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(e.i)},k,ub(e.d)));
+async function secure(dk,say){
+ const g=gh();if(!g.key)throw new Error("Enter the GitHub access key at the bottom of this page first.");
+ if(OFFCOPY)throw new Error("This is the offline copy. Reload the app while online first.");
+ const T=new TextEncoder(),J=x=>JSON.parse(new TextDecoder().decode(x));
+ const call=async(m,p,body,raw)=>{const r=await fetch(`https://api.github.com/repos/${g.owner}/${g.repo}${p}`,{method:m,cache:"no-store",headers:{Authorization:"Bearer "+g.key,Accept:raw?"application/vnd.github.raw+json":"application/vnd.github+json"},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error(r.status===401?"GitHub did not accept the access key. Nothing was changed.":`GitHub answered ${r.status}. Nothing was changed. Try again.`);return raw?new Uint8Array(await r.arrayBuffer()):r.json()};
+ say("Reading the files from GitHub…");
+ const ref=await call("GET","/git/ref/heads/main"),head=await call("GET","/git/commits/"+ref.object.sha),tr=await call("GET","/git/trees/"+head.tree.sha+"?recursive=1");
+ if(tr.truncated)throw new Error("The file list is incomplete. Nothing was changed.");
+ const get=x=>call("GET","/git/blobs/"+x.sha,null,true),find=p=>tr.tree.find(x=>x.path===p),NK=J(await get(find("keys.json")));
+ if((NK.rev||0)!==(KEYS.rev||0))throw new Error("The keys were changed on another device. Reload the app and try again. Nothing was changed.");
+ const nraw=rnd(32),nk=await crypto.subtle.importKey("raw",nraw,"AES-GCM",false,["encrypt","decrypt"]),out=[];
+ const lib=find("library.enc.json");if(lib)out.push(["library.enc.json",T.encode(JSON.stringify(await encJ(nk,await decJ(K,J(await get(lib))))))]);
+ const docs=tr.tree.filter(x=>/^files\/.+\.bin$/.test(x.path));
+ for(let n=0;n<docs.length;n++){say(`Locking the documents again (${n+1} of ${docs.length})…`);const pt=await dec((await get(docs[n])).buffer),i=rnd(12),c=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:i},nk,pt)),o=new Uint8Array(12+c.length);o.set(i);o.set(c,12);out.push([docs[n].path,o])}
+ NK.dk=await DK.seal(nraw,KIN,dk);NK.sec=await encJ(nk,T.encode(JSON.stringify({dk})));NK.rev=(NK.rev||0)+1;
+ if(b64(await DK.open(NK.dk,KIN,dk))!==b64(nraw))throw new Error("The new key did not pass the check. Nothing was changed.");
+ out.push(["keys.json",T.encode(JSON.stringify(NK,null,1)+"\n")]);const tree=[];
+ for(let n=0;n<out.length;n++){say(`Uploading (${n+1} of ${out.length})…`);tree.push({path:out[n][0],mode:"100644",type:"blob",sha:(await call("POST","/git/blobs",{content:b64(out[n][1]),encoding:"base64"})).sha})}
+ say("Saving…");const t2=await call("POST","/git/trees",{base_tree:head.tree.sha,tree}),cm=await call("POST","/git/commits",{message:`Device key ${NK.rev===1?"switched on":"renewed"}; files locked with a new key`,tree:t2.sha,parents:[ref.object.sha]});
+ await call("PATCH","/git/refs/heads/main",{sha:cm.sha,force:false});
+ DK.set("repo",dk);
+}
+async function secDlg(what){
+ const show=what==="show";let key;
+ try{key=show?JSON.parse(new TextDecoder().decode(await decJ(K,KEYS.sec))).dk:DK.gen()}catch(e){key=DK.get("repo")}
+ const msg=`MRS Repository: your device key is\n\n${key}\n\nOpen the app as usual, paste this key once where it asks for the device key, then enter your own access code. The key is needed once on each phone or computer. Keep it private and do not forward it.`;
+ $("#ovl").innerHTML=`<div class="dlg"><div class="card"><h3>${show?"Device key":what==="on"?"Switch on stronger security":"Issue a new device key"}</h3>
+ <p class="hint">${show?"Send the key to each person privately (WhatsApp or in person), never in a group and never on GitHub.":"<b>1.</b> Copy this key and keep it somewhere safe, for example your password manager. <b>If it is lost on every device, the documents on GitHub cannot be opened again.</b>"}</p>
+ <p id="sk" style="font:700 17px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;margin:10px 0">${esc(key)}</p><button class="b sm" id="scp">Copy message with this key</button>
+ ${show?"":'<label style="display:flex;gap:8px;margin:14px 0;font-weight:600"><input type="checkbox" id="sok" style="width:18px;height:18px"> <span><b>2.</b> I have saved the key</span></label>'}
+ <p id="sm" role="status" style="min-height:1.4em;margin:10px 0"></p><div class="row">${show?"":`<button class="b pri" id="sgo" disabled>${what==="on"?"Switch on now":"Issue the new key now"}</button>`}<button class="b" id="sx">Close</button></div></div></div>`;
+ let done=false;$("#sx").onclick=()=>{$("#ovl").innerHTML="";if(done)location.reload()};
+ $("#scp").onclick=()=>navigator.clipboard.writeText(msg).then(()=>$("#scp").textContent="Copied ✓",()=>$("#scp").textContent="Could not copy: select the key above");
+ if(show)return;const go=$("#sgo"),ok=$("#sok"),m=$("#sm");ok.onchange=()=>go.disabled=!ok.checked;
+ go.onclick=async()=>{go.disabled=ok.disabled=$("#sx").disabled=true;m.style.color="";
+  try{await secure(key,t=>m.textContent=t);done=true;go.remove();SS.set("k",null);SS.set("me",null);m.style.color="var(--good,#1a7f37)";m.textContent="Done. Wait about a minute, press Close, then open the app with your usual code. Send the key to each person who uses the app."}
+  catch(x){m.style.color="var(--bad)";m.textContent=x.message||String(x);go.disabled=ok.disabled=false}
+  $("#sx").disabled=false};
 }
 
 /* ---------- start ---------- */

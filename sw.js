@@ -1,7 +1,7 @@
 /* MRS Repository – works offline. The latest version is fetched when online; with no internet, or when it does not answer within
    5 seconds, the app opens from this device. After login the page sends the list of documents (message 'keep') and they are stored here,
    still encrypted, so the access code is needed offline too. */
-const VERSION = 3;
+const VERSION = 4;
 const CORE = ['index.html', 'app.js', 'keys.json', 'library.enc.json', 'manifest.webmanifest', 'assets/mrs-badge.png', 'assets/sfr-badge.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png', 'assets/favicon-32.png'];
 // Offline store of this app only. It is kept in this app's own database, not in the shared browser cache:
 // all apps on this web address share that cache, and another app's update could empty it.
